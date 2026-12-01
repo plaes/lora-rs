@@ -252,17 +252,16 @@ impl Modulation {
     }
 
     /// Time on air of a LoRaWAN frame with the given MAC payload length, in
-    /// microseconds.
+    /// microseconds, or `None` for a modulation it is not implemented for.
     ///
     /// LoRa uses an 8-symbol preamble and an explicit header, per the
     /// LoRaWAN frame structure.
     ///
     /// TODO: FSK and LR-FHSS (RP002-1.0.3 Table 110 and Figure 6)
-    pub fn time_on_air_us(&self, mac_payload_len: u8) -> u64 {
+    pub fn time_on_air_us(&self, mac_payload_len: u8) -> Option<u64> {
         match self {
-            Modulation::LoRa(bb) => bb.time_on_air_us(Some(8), true, mac_payload_len) as u64,
-            Modulation::Fsk => unimplemented!("FSK time on air"),
-            Modulation::LrFhss(_) => unimplemented!("LR-FHSS time on air"),
+            Modulation::LoRa(bb) => Some(bb.time_on_air_us(Some(8), true, mac_payload_len) as u64),
+            Modulation::Fsk | Modulation::LrFhss(_) => None,
         }
     }
 }
@@ -306,21 +305,15 @@ mod tests {
     fn modulation_time_on_air_matches_the_lora_frame() {
         let app_payload_length = 25;
         assert_eq!(
-            82_176,
+            Some(82_176),
             Modulation::LoRa(SF7BW125).time_on_air_us(LORAWAN_OVERHEAD + app_payload_length)
         );
     }
 
     #[test]
-    #[should_panic]
-    fn fsk_time_on_air_is_not_implemented_yet() {
-        Modulation::Fsk.time_on_air_us(58);
-    }
-
-    #[test]
-    #[should_panic]
-    fn lr_fhss_time_on_air_is_not_implemented_yet() {
-        Modulation::LrFhss(LrFhssCodingRate::_1_3).time_on_air_us(58);
+    fn fsk_and_lr_fhss_time_on_air_is_not_implemented_yet() {
+        assert_eq!(None, Modulation::Fsk.time_on_air_us(58));
+        assert_eq!(None, Modulation::LrFhss(LrFhssCodingRate::_1_3).time_on_air_us(58));
     }
 
     // data for time-on-air tests is verified against:
